@@ -15,8 +15,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # 上游地址，默认 OpenAI 官方；可指向任意兼容 OpenAI 协议的网关
+    # OpenAI 协议上游，默认官方；可指向任意兼容 OpenAI 协议的网关
     upstream: str = "https://api.openai.com"
+    # Anthropic 协议上游；/v1/messages 会转发到这里
+    anthropic_upstream: str = "https://api.anthropic.com"
     # SQLite 文件路径；容器内建议挂载卷
     db_path: str = "llm-lens.db"
 

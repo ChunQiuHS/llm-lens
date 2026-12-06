@@ -33,6 +33,7 @@ def make_settings(tmp_path: Any, **overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "db_path": str(tmp_path / "lens.db"),
         "upstream": "http://fake-upstream",
+        "anthropic_upstream": "http://fake-anthropic",
         "flush_interval_ms": 5,
         "batch_size": 10,
         "retention_days": 0,

@@ -1,4 +1,4 @@
-"""假上游：模拟 OpenAI /v1/chat/completions，支持普通与 SSE 流式响应。
+"""假上游：模拟 OpenAI 与 Anthropic 协议，支持普通与 SSE 流式响应。
 
 用法：
     python scripts/fake_upstream.py --port 8899 --delay-ms 20
@@ -21,6 +21,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 def _sse(payload: dict[str, Any]) -> bytes:
     return ("data: " + json.dumps(payload, ensure_ascii=False) + "\n\n").encode("utf-8")
+
+
+def _sse_event(event: str, payload: dict[str, Any]) -> bytes:
+    return (
+        f"event: {event}\ndata: "
+        + json.dumps(payload, ensure_ascii=False)
+        + "\n\n"
+    ).encode("utf-8")
 
 
 def _prompt_text(payload: dict[str, Any]) -> str:
@@ -53,6 +61,16 @@ def create_app(delay: float) -> FastAPI:
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok", "service": "fake-upstream"}
+
+    @app.get("/v1/models")
+    async def models() -> dict[str, Any]:
+        return {
+            "object": "list",
+            "data": [
+                {"id": "fake-gpt", "object": "model"},
+                {"id": "fake-claude", "object": "model"},
+            ],
+        }
 
     @app.post("/v1/chat/completions", response_model=None)
     async def chat_completions(request: Request):
@@ -141,6 +159,94 @@ def create_app(delay: float) -> FastAPI:
                     "prompt_tokens": prompt_tokens,
                     "completion_tokens": completion_tokens,
                     "total_tokens": prompt_tokens + completion_tokens,
+                },
+            }
+        )
+
+    @app.post("/v1/messages", response_model=None)
+    async def anthropic_messages(request: Request):
+        payload = await request.json()
+        text = _prompt_text(payload)
+        prompt_tokens = max(1, len(text) // 4)
+        completion_text = (
+            "这是假 Anthropic 上游返回的流式内容，用于验证 /v1/messages 的 SSE 转发。"
+            if payload.get("stream")
+            else "这是假 Anthropic 上游返回的非流式内容。"
+        )
+        completion_tokens = max(1, len(completion_text) // 2)
+        model = payload.get("model") or "fake-claude"
+
+        if delay > 0:
+            await asyncio.sleep(delay)
+
+        if payload.get("stream"):
+
+            async def events() -> AsyncIterator[bytes]:
+                yield _sse_event(
+                    "message_start",
+                    {
+                        "type": "message_start",
+                        "message": {
+                            "id": "msg_fake",
+                            "type": "message",
+                            "role": "assistant",
+                            "model": model,
+                            "content": [],
+                            "stop_reason": None,
+                            "usage": {
+                                "input_tokens": prompt_tokens,
+                                "output_tokens": 1,
+                            },
+                        },
+                    },
+                )
+                yield _sse_event(
+                    "content_block_start",
+                    {
+                        "type": "content_block_start",
+                        "index": 0,
+                        "content_block": {"type": "text", "text": ""},
+                    },
+                )
+                for piece in _split(completion_text):
+                    if delay > 0:
+                        await asyncio.sleep(delay)
+                    yield _sse_event(
+                        "content_block_delta",
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {"type": "text_delta", "text": piece},
+                        },
+                    )
+                yield _sse_event(
+                    "content_block_stop",
+                    {"type": "content_block_stop", "index": 0},
+                )
+                yield _sse_event(
+                    "message_delta",
+                    {
+                        "type": "message_delta",
+                        "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                        "usage": {"output_tokens": completion_tokens},
+                    },
+                )
+                yield _sse_event("message_stop", {"type": "message_stop"})
+
+            return StreamingResponse(events(), media_type="text/event-stream")
+
+        return JSONResponse(
+            {
+                "id": "msg_fake",
+                "type": "message",
+                "role": "assistant",
+                "model": model,
+                "content": [{"type": "text", "text": completion_text}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {
+                    "input_tokens": prompt_tokens,
+                    "output_tokens": completion_tokens,
                 },
             }
         )
