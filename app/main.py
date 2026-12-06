@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -20,6 +21,15 @@ from .proxy import router as proxy_router
 from .writer import RecordWriter
 
 log = logging.getLogger("llm_lens")
+
+
+def _ssl_verify() -> bool | ssl.SSLContext:
+    """优先使用系统证书库，兼容企业代理/杀毒软件注入的根证书。"""
+    try:
+        import truststore
+    except ImportError:
+        return True
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
 def create_app(
@@ -45,6 +55,7 @@ def create_app(
         writer.start()
         client = httpx.AsyncClient(
             transport=transport,
+            verify=_ssl_verify(),
             timeout=httpx.Timeout(settings.request_timeout, connect=10.0),
             follow_redirects=False,
             limits=httpx.Limits(
