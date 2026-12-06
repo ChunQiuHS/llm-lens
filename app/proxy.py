@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
 import hashlib
 import json
 import logging
@@ -30,6 +31,7 @@ REQUEST_DROP_HEADERS = {
     "content-length",
     "connection",
     "keep-alive",
+    "accept-encoding",
     "proxy-authenticate",
     "proxy-authorization",
     "te",
@@ -162,10 +164,16 @@ async def chat_completions(request: Request) -> Response:
     started = time.perf_counter()
 
     try:
-        upstream = await client.send(
-            client.build_request("POST", url, content=body, headers=headers),
-            stream=True,
-        )
+        if stream:
+            upstream = await client.send(
+                client.build_request("POST", url, content=body, headers=headers),
+                stream=True,
+            )
+        else:
+            # 非流式直接读完整响应，少一层流式包装
+            upstream = await client.request(
+                "POST", url, content=body, headers=headers
+            )
     except httpx.HTTPError as exc:
         latency_ms = (time.perf_counter() - started) * 1000
         error = f"upstream_unreachable: {type(exc).__name__}: {exc}"
@@ -251,6 +259,8 @@ async def chat_completions(request: Request) -> Response:
         disconnected = False
         seen_model = model
         buffer = ""
+        # 增量解码，避免多字节 UTF-8 字符被 chunk 边界截断
+        decoder = codecs.getincrementaldecoder("utf-8")("ignore")
 
         try:
             async for chunk in upstream.aiter_bytes():
@@ -258,7 +268,7 @@ async def chat_completions(request: Request) -> Response:
                     continue
                 # 先转发，再解析，保证客户端尽快收到字节
                 yield chunk
-                buffer += chunk.decode("utf-8", "ignore")
+                buffer += decoder.decode(chunk)
                 while "\n" in buffer:
                     line, buffer = buffer.split("\n", 1)
                     line = line.rstrip("\r")

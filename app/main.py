@@ -47,6 +47,11 @@ def create_app(
             transport=transport,
             timeout=httpx.Timeout(settings.request_timeout, connect=10.0),
             follow_redirects=False,
+            limits=httpx.Limits(
+                max_connections=100,
+                max_keepalive_connections=50,
+                keepalive_expiry=30.0,
+            ),
         )
         app.state.writer = writer
         app.state.client = client
