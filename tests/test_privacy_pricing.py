@@ -74,7 +74,13 @@ def test_pricing_known_models() -> None:
     assert match_model("claude-sonnet-4-20250514") == "claude-sonnet-4"
     assert match_model("deepseek-reasoner") == "deepseek-reasoner"
     assert match_model("deepseek-chat") == "deepseek-chat"
+    assert match_model("deepseek-flash") == "deepseek-flash"
+    assert match_model("deepseek-v4-pro") == "deepseek-v4-pro"
+    assert match_model("gpt-6.2-astra-2026-01-01") == "gpt-6.2-astra"
+    assert match_model("claude-opus-5-5-20260101") == "claude-opus-5-5"
+    assert match_model("qwen3.7-plus-2026-05-26") == "qwen3.7-plus"
     assert match_model("qwen-plus-2025-01-01") == "qwen-plus"
+    assert match_model("gemini-2.5-flash") == "gemini-2.5-flash"
     assert match_model("unknown-model") is None
     assert match_model(None) is None
 
@@ -85,6 +91,10 @@ def test_pricing_known_models() -> None:
     cost, known = compute_cost("gpt-4o-mini-2024-07-18", 1_000_000, 0)
     assert known is True
     assert cost == pytest.approx(0.15)
+
+    cost, known = compute_cost("deepseek-flash", 1_000_000, 1_000_000)
+    assert known is True
+    assert cost == pytest.approx(1.50)
 
 
 def test_pricing_unknown_or_missing_usage() -> None:
