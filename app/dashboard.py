@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
+from . import __version__
+
 router = APIRouter(tags=["dashboard"])
 
 DASHBOARD_HTML = """<!doctype html>
@@ -313,4 +315,6 @@ DASHBOARD_HTML = """<!doctype html>
 
 @router.get("/", response_class=HTMLResponse)
 async def dashboard() -> HTMLResponse:
-    return HTMLResponse(DASHBOARD_HTML)
+    return HTMLResponse(
+        DASHBOARD_HTML.replace("llm-lens 0.1.0", f"llm-lens {__version__}")
+    )
