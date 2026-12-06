@@ -1,0 +1,30 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# 本地数据库与日志
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# 工具缓存
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# 本地配置与密钥
+.env
+.env.*
+!.env.example
+
+# 截图与临时文件
+.screenshots/
+tmp/
