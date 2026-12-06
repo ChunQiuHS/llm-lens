@@ -5,8 +5,9 @@ services:
     ports:
       - "8787:8787"
     environment:
-      # 指向你的上游网关；API key 仍由客户端 Authorization 传入
+      # 指向你的上游网关；API key 仍由客户端 Authorization / x-api-key 传入
       LLM_LENS_UPSTREAM: https://api.openai.com
+      LLM_LENS_ANTHROPIC_UPSTREAM: https://api.anthropic.com
       LLM_LENS_DB_PATH: /data/llm-lens.db
       LLM_LENS_RETENTION_DAYS: "30"
     volumes:
