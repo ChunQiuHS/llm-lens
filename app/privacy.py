@@ -5,8 +5,18 @@ from __future__ import annotations
 import re
 from typing import Any
 
-# 常见 sk- 开头的 API key；保留前缀便于排查，其余替换
+# 常见 sk- 开头的 API key（含 Anthropic 的 sk-ant-）；保留前缀便于排查，其余替换
 _SK_RE = re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}\b")
+# GitHub token
+_GITHUB_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")
+# AWS Access Key ID
+_AWS_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
+# Google API key
+_GOOGLE_RE = re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")
+# Slack token
+_SLACK_RE = re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}\b")
+# Authorization: Bearer xxx
+_BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._\-]{8,}")
 # 邮箱
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 # 中国大陆手机号
@@ -16,10 +26,15 @@ _WHITESPACE_RE = re.compile(r"\s+")
 
 
 def mask_secrets(text: str) -> str:
-    """遮蔽 API key、邮箱、手机号。幂等，可安全重复调用。"""
+    """遮蔽常见 API key、Bearer token、邮箱、手机号。幂等，可安全重复调用。"""
     if not text:
         return ""
     text = _SK_RE.sub("sk-***", text)
+    text = _GITHUB_RE.sub("gh*_***", text)
+    text = _AWS_RE.sub("AKIA***", text)
+    text = _GOOGLE_RE.sub("AIza***", text)
+    text = _SLACK_RE.sub("xox*-***", text)
+    text = _BEARER_RE.sub("Bearer ***", text)
     text = _EMAIL_RE.sub("***@***", text)
     text = _PHONE_RE.sub("1**********", text)
     return text
