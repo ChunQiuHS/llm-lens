@@ -32,7 +32,7 @@
 - 上游非 2xx：原样返回状态码和响应体，同时记录错误摘要。
 - 异步批量写库：请求只入队，后台任务合并写入；写库失败只记日志，不影响响应。
 - 本地 SQLite（WAL），按 `project` / `model` / 时间建索引，支持保留天数清理。
-- 内置主流模型价格表（含 Claude Sonnet 4.5 / 3.5、DeepSeek V3 / R1 等）；未知模型成本记 0 并标记 `cost_known=false`。
+- 内置主流模型价格表（Claude Opus/Sonnet/Haiku 5.5、GPT-6.2/6.1/5.5/5.4、DeepSeek V4.1、Qwen、Gemini 等，更新于 2026-12-06）；未知模型成本记 0 并标记 `cost_known=false`。
 - 默认只记录脱敏后的前 80 字符 preview，不落盘完整 prompt。
 - 单页看板（内联 CSS/JS，无 CDN）、统计 API、CSV 导出。
 - 自带假上游、演示数据脚本与压测脚本，开箱即可验证。
@@ -97,7 +97,7 @@ client.chat.completions.create(
 
 - Base URL：`http://127.0.0.1:8787/v1`
 - API Key：上游真实 key（代理只透传，不落盘）
-- Model：上游支持的模型名，例如 `gpt-4o-mini`、`deepseek-chat`
+- Model：上游支持的模型名，例如 `gpt-4o-mini`、`deepseek-flash`
 
 TRAE 的请求会以 OpenAI Chat Completions（含 `stream`、`tools`）形式到达代理。若当前版本不提供自定义模型入口，则无法把 TRAE 内置云端模型指向本地代理，可用下方 OpenAI SDK 示例验证同一种请求形态。
 
@@ -176,7 +176,7 @@ docker compose up --build
 ## 指标口径
 
 - **token**：优先取上游响应 `usage`。OpenAI 读取 `prompt_tokens` / `completion_tokens`；Anthropic 读取 `input_tokens` / `output_tokens`，并把 `cache_creation_input_tokens`、`cache_read_input_tokens` 计入输入侧。流式取最后一个包含 usage 的事件。
-- **成本**：`(prompt_tokens × 输入单价 + completion_tokens × 输出单价) / 1,000,000`，单位美元。价格表在 `app/pricing.py`，按模型名前缀匹配（支持日期后缀和厂商前缀）。未知模型或缺少 usage 时 `cost=0`、`cost_known=false`。缓存 token 按普通输入价估算，仅作量级参考。
+- **成本**：`(prompt_tokens × 输入单价 + completion_tokens × 输出单价) / 1,000,000`，单位美元。价格表在 `app/pricing.py`（2026-12-06 更新，来源见文件头），按模型名前缀匹配（支持日期后缀和厂商前缀）。阶梯/峰谷计价取基础档或高峰价；未知模型或缺少 usage 时 `cost=0`、`cost_known=false`。缓存 token 按普通输入价估算，仅作量级参考。
 - **延迟 latency_ms**：从代理发出上游请求到响应体结束。非流式为完整响应耗时；流式为流结束或客户端断开的耗时。
 - **TTFT**：从请求开始到第一个有效内容增量的时间。OpenAI 看 `content` / `reasoning_content` / `tool_calls`；Anthropic 看 `text_delta` / `thinking_delta` / `input_json_delta`。非流式为 `null`。
 - **错误率**：`(status >= 400 OR error IS NOT NULL) / calls`。客户端主动断开会计入 `client_disconnect`。
@@ -252,7 +252,8 @@ python scripts/bench_proxy.py --count 200 --concurrency 10 --delay-ms 5
 ```powershell
 pip install -e ".[packaging]"
 python -m PyInstaller --noconfirm --clean --onefile --name llm-lens `
-  --paths . --collect-submodules uvicorn --collect-submodules app scripts/run_exe.py
+  --paths . --collect-submodules uvicorn --collect-submodules app `
+  --collect-submodules truststore scripts/run_exe.py
 # 产物：dist/llm-lens.exe
 ```
 

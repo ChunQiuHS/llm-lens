@@ -6,6 +6,7 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+release/
 *.spec
 
 # 本地数据库与日志
